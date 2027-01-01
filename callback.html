@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexa login</title>
+<style>body{font-family:sans-serif;max-width:600px;margin:auto;padding:20px}textarea{width:100%;height:120px}</style>
+</head>
+<body>
+<h1>Nexa | routine style</h1>
+<p id="msg">No login code found. This page is used after Pinterest login.</p>
+<textarea id="code" readonly hidden></textarea>
+<script>
+const code = new URLSearchParams(location.search).get('code');
+if (code) {
+  document.getElementById('msg').textContent = 'Login approved. Keep this code private:';
+  const box = document.getElementById('code');
+  box.value = code;
+  box.hidden = false;
+}
+</script>
+</body>
+</html>
