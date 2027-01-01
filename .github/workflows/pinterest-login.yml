@@ -1,0 +1,39 @@
+name: Pinterest login test
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Login code
+        required: true
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test login
+        env:
+          SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+        run: |
+          python3 - <<'EOF'
+          import os, json, base64, urllib.request, urllib.parse, urllib.error
+          code = json.load(open(os.environ['GITHUB_EVENT_PATH']))['inputs']['code'].strip()
+          print('::add-mask::' + code)
+          def call(url, headers, data=None):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, data, headers)) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f'Pinterest error {e.code}: {e.read().decode()}')
+          auth = base64.b64encode(('1665952:' + os.environ['SECRET'].strip()).encode()).decode()
+          body = urllib.parse.urlencode({
+              'grant_type': 'authorization_code',
+              'code': code,
+              'redirect_uri': 'https://talhavibes999-debug.github.io/women-fashion-pin-agent/callback.html',
+          }).encode()
+          token = call('https://api.pinterest.com/v5/oauth/token',
+                       {'Authorization': 'Basic ' + auth,
+                        'Content-Type': 'application/x-www-form-urlencoded'}, body)['access_token']
+          print('::add-mask::' + token)
+          boards = call('https://api.pinterest.com/v5/boards',
+                        {'Authorization': 'Bearer ' + token})
+          print('LOGIN WORKS. Boards found:', len(boards['items']))
+          EOF
