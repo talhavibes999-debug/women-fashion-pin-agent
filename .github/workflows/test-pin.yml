@@ -1,0 +1,51 @@
+name: Test Pin
+on:
+  workflow_dispatch:
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create test Pin
+        env:
+          SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          REFRESH: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          pip install -q pillow
+          python3 - <<'EOF'
+          import os, io, json, base64, subprocess, urllib.request, urllib.parse, urllib.error
+          from PIL import Image, ImageDraw, ImageFont
+          API = 'https://api.pinterest.com/v5/'
+          def call(path, headers, data=None):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(API + path, data, headers)) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f'Pinterest error {e.code} at {path}: {e.read().decode()}')
+          auth = base64.b64encode(('1665952:' + os.environ['SECRET'].strip()).encode()).decode()
+          t = call('oauth/token', {'Authorization': 'Basic ' + auth,
+              'Content-Type': 'application/x-www-form-urlencoded'},
+              urllib.parse.urlencode({'grant_type': 'refresh_token',
+                  'refresh_token': os.environ['REFRESH']}).encode())
+          print('::add-mask::' + t['access_token'], flush=True)
+          if t.get('refresh_token'):
+              print('::add-mask::' + t['refresh_token'], flush=True)
+              subprocess.run(['gh', 'secret', 'set', 'PINTEREST_REFRESH_TOKEN', '--repo',
+                  os.environ['GITHUB_REPOSITORY']], input=t['refresh_token'], text=True, check=True)
+          h = {'Authorization': 'Bearer ' + t['access_token'], 'Content-Type': 'application/json'}
+          name = 'Nexa Style Ideas'
+          boards = call('boards?page_size=100', h)['items']
+          board = next((b for b in boards if b['name'] == name), None) or call(
+              'boards', h, json.dumps({'name': name}).encode())
+          img = Image.new('RGB', (1080, 1920), (74, 32, 78))
+          font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf', 90)
+          ImageDraw.Draw(img).multiline_text((540, 960), 'Nexa\nStyle Ideas', font=font,
+              fill=(255, 236, 224), anchor='mm', align='center', spacing=40)
+          buf = io.BytesIO()
+          img.save(buf, 'JPEG')
+          pin = call('pins', h, json.dumps({'board_id': board['id'], 'title': 'Nexa style ideas',
+              'description': 'Test Pin from Nexa Fashion Pin Agent.',
+              'media_source': {'source_type': 'image_base64', 'content_type': 'image/jpeg',
+                  'data': base64.b64encode(buf.getvalue()).decode()}}).encode())
+          print('PIN CREATED:', pin['id'])
+          EOF
