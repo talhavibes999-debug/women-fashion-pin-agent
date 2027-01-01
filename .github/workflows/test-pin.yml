@@ -22,7 +22,7 @@ jobs:
                       return json.load(r)
               except urllib.error.HTTPError as e:
                   raise SystemExit(f'Pinterest error {e.code} at {path}: {e.read().decode()}')
-          name = 'Nexa Style Ideas'
+          name = 'Nexa Test ' + os.environ['GITHUB_RUN_NUMBER']
           boards = call('boards?page_size=100')['items']
           board = next((b for b in boards if b['name'] == name), None) or call('boards', {'name': name})
           img = Image.new('RGB', (1080, 1920), (74, 32, 78))
